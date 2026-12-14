@@ -9,7 +9,8 @@
 #    Source: https://github.com/voidstar78/X16_MANUALS/tree/main/LAUNCH_SD_CONTENT
 #    Background: https://voidstar.blog/the-commander-x16-launch-sd-content-explained/
 # 2. X16Community/x16-demo (official demos + BASIC sources) into ~/x16/x16-demo.
-# 3. The x16-launch command into ~/.local/bin.
+# 3. The x16browse (TUI browser) and x16-launch commands into ~/.local/bin,
+#    and ~/x16/forum, a folder for files you download from cx16forum.com.
 #
 # Needs: curl, unzip, git, sha256sum, and x16emu (scripts/install-x16emu.sh).
 # Override the SD build with X16_SD_ZIP / X16_SD_SHA256 when a newer one appears.
@@ -60,12 +61,24 @@ else
   git clone --quiet https://github.com/X16Community/x16-demo.git "$DEMO"
 fi
 
-# --- 3. x16-launch -------------------------------------------------------------
-install -m 755 "$HERE/x16-launch" "$HOME/.local/bin/x16-launch"
+# --- 3. commands + forum drop folder ------------------------------------------
+# symlinks, so a git pull of this repo updates them
+for c in x16browse x16-launch; do
+  chmod +x "$HERE/$c"
+  ln -sf "$HERE/$c" "$HOME/.local/bin/$c"
+done
+mkdir -p "$BASE/forum"
+[ -f "$BASE/forum/README.TXT" ] || cat > "$BASE/forum/README.TXT" <<'TXT'
+Save files you download from https://cx16forum.com/forum/viewforum.php?f=29
+(or itch.io) here: .ZIP, .PRG, .BAS. In x16browse, Enter on a .ZIP unpacks it
+next to itself and runs its manifest.json start file or its one program.
+Press o in x16browse to open the forum's Downloads board.
+TXT
 
 cat <<EOF
 
 Done.
+  x16browse                      browse everything and run it (? for keys)
   x16-launch                     LAUNCHER menu (arrows + Enter, F1 for help)
   x16-launch GAMES/PLANET-X16    boot one title
   x16-launch --list GAMES        see what's there

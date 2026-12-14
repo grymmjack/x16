@@ -41,8 +41,29 @@ x16emu -fsroot ~/x16 -startin ~/x16                # host folder as drive 8
 
 ```sh
 scripts/install-x16-software.sh        # ~160 MB download, 390 MB unpacked
-x16-launch                             # boots into the LAUNCHER menu
+x16browse                              # browse it all in a TUI, Enter runs it
+x16-launch                             # or boot the card's own LAUNCHER menu
 ```
+
+### x16browse
+
+A terminal browser for everything under `~/x16`, in the style of a2browse: arrows to move,
+**Enter runs** the selection in x16emu, Right looks inside a folder, `s` searches the whole
+library, `/` filters a folder, `b` boots to `READY.` in a folder, `m` starts the collection's
+menu, `r` runs the last thing again, `v` views a text file, `o` opens the cx16forum Downloads
+board in your browser, `?` help. Wide terminals get a preview pane (folder README, file listing,
+or the start of a listing).
+
+What Enter does: a folder with `AUTOBOOT.X16` boots like on a real X16; `.PRG` runs (also
+extensionless programs such as the Infocom interpreters); `.BAS` listings are typed in and run;
+`.BASL` goes through BASLOAD (a ready-built `.PRG` of the same name wins for both); `.ZSM`/`.MID`
+open Melodius in that folder; images open the image viewer; text opens in `less`; a `.ZIP`
+unpacks next to itself (refusing unsafe paths) and runs its `manifest.json` start file, the
+convention the forum's "Try It Now" uses. Each collection's top folder is drive 8.
+
+Forum downloads: cx16forum.com doesn't allow automated downloads, so grab files in your browser
+(`o`) and save them into `~/x16/forum`; x16browse runs them from there. Options: `--lib`,
+`--emu`, `X16BROWSE_EMU_ARGS` (default `-scale 2 -rtc -ram 2048`).
 
 The installer fetches the community **launch SD card**, the collection that shipped with the
 X16, from [voidstar78/X16_MANUALS](https://github.com/voidstar78/X16_MANUALS/tree/main/LAUNCH_SD_CONTENT).
@@ -68,8 +89,9 @@ The collection isn't copied into this repo: its titles belong to their authors (
 location with `X16_SD`, or pick a newer build with `X16_SD_ZIP` and `X16_SD_SHA256`.
 
 Other places to find software:
-[cx16forum Downloads](https://cx16forum.com/forum/viewforum.php?f=29) (with "Try It Now" in the
-web emulator; many older uploads need ROM R38),
+[cx16forum Downloads](https://cx16forum.com/forum/viewforum.php?f=29) (about 600 topics: Games,
+Demoscene, Productivity/Graphics/Audio apps, Dev tools, an Archive of older uploads; "Try It Now"
+runs them in the web emulator),
 [itch.io](https://itch.io/games/tag-commander-x16), and
 [a 2022 game set on archive.org](https://archive.org/details/8-bit-productions-commander-x-16-games.-7z).
 

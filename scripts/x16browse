@@ -1,0 +1,688 @@
+#!/usr/bin/env python3
+"""x16browse - browse your Commander X16 software in a TUI and run it in x16emu.
+
+It browses a local library folder (default ~/x16), which holds the launch SD
+collection (~/x16/sd, from scripts/install-x16-software.sh), the x16-demo
+programs, and anything else you unpack there (one folder per collection).
+
+Keys
+  Up/Down j/k  PgUp/PgDn  Home/End g/G    move
+  Enter                run it (see below); on a plain folder: open it
+  Right / l            open a folder (also a bootable one, to look inside)
+  Left / h / Backspace up a folder
+  b                    boot to READY. in this folder (DOS"$ lists it)
+  m                    start the collection's own menu (AUTOBOOT.X16 at its top)
+  o                    open the cx16forum Downloads board in your web browser
+  r                    run the last thing again
+  v                    view a text file / listing in less
+  /                    filter this folder (Enter keeps it, Esc clears)
+  s                    search the whole library by name (Esc or Left to leave)
+  ?                    help        q   quit
+
+What Enter does
+  folder with AUTOBOOT.X16 (marked >)  boot it, like on a real X16
+  .PRG                                 load and RUN it
+  .BAS / .BAS.TXT listing              type it in and RUN it (-bas)
+  .BASL                                BASLOAD it, then RUN
+  .ZSM .MID                            open Melodius in that folder: pick the song there
+  .BMX .BMP .PCX .IFF .KOA .DDL        open the image viewer in that folder
+                                       (Enter there shows them all)
+  .ZIP (e.g. a forum download)         unpack it next to itself, then run its
+                                       manifest.json start file, its one program,
+                                       or open the folder
+  folder with manifest.json            run its start_prg / start_bas
+  .TXT .NFO .MD .LST .ASM ...          view in less
+
+Forum downloads
+  o opens the cx16forum Downloads board in your browser. Save files into
+  ~/x16/forum (or anywhere in the library) and run them from here.
+The X16 sees the collection's top folder as drive 8 (x16emu -fsroot), so
+programs load their own data files and can save there.
+
+In x16emu: Ctrl+R reset  Ctrl+F fullscreen  Ctrl+= warp  Ctrl+V paste
+  Ctrl+P screenshot (saved in ~/.cache/x16browse)  Ctrl+M capture mouse
+  Pause = RUN/STOP  F12 debugger (needs -debug)
+
+Options/environment
+  --lib DIR    / X16BROWSE_LIB    library folder (default ~/x16)
+  --emu BIN    / X16EMU           emulator (default: x16emu on PATH)
+  X16BROWSE_EMU_ARGS              extra x16emu options
+                                  (default: -scale 2 -rtc -ram 2048)
+  --path P                        start folder inside the library
+"""
+import argparse, curses, json, locale, os, re, shlex, shutil, subprocess, sys, zipfile
+
+FORUM = 'https://cx16forum.com/forum/viewforum.php?f=29'
+
+STATE = os.path.expanduser('~/.cache/x16browse')
+EMU_EXTRA = shlex.split(os.environ.get('X16BROWSE_EMU_ARGS', '-scale 2 -rtc -ram 2048'))
+TEXT_EXT = ('.txt', '.nfo', '.md', '.lst', '.asm', '.s', '.inc', '.src', '.cfg', '.ini',
+            '.doc', '.readme', '.me', '.c', '.h', '.pas', '.fs', '.4th')
+IMAGE_EXT = ('.bmx', '.bmp', '.pcx', '.iff', '.koa', '.ddl')
+MUSIC_EXT = ('.zsm', '.mid')
+# helper programs, relative to the launch SD collection
+PLAYERS = {'music': 'MUSIC/MELODIUS.PRG', 'image': 'APPS/IMAGEVIEWER/IMAGEVIEWER.PRG'}
+
+
+def human(n):
+    for u in ('B', 'K', 'M', 'G'):
+        if n < 1024 or u == 'G':
+            return ('%d%s' % (n, u)) if u == 'B' else ('%.1f%s' % (n, u))
+        n /= 1024.0
+
+
+def autoboot(d):
+    try:
+        return any(n.upper() == 'AUTOBOOT.X16' for n in os.listdir(d))
+    except OSError:
+        return False
+
+
+def is_basic_listing(path):
+    """A plain-text BASIC program: its first non-blank line starts with a line number."""
+    try:
+        with open(path, 'rb') as f:
+            head = f.read(512)
+    except OSError:
+        return False
+    if head[:2] == b'\x01\x08':
+        return False                      # tokenized: really a PRG
+    for line in head.replace(b'\r', b'\n').split(b'\n'):
+        if line.strip():
+            return bool(re.match(rb'\s*\d+\s*\S', line))
+    return False
+
+
+def manifest_start(d):
+    """(start file path, 'prg'|'bas') from a WebEmu manifest.json in folder d, else None."""
+    try:
+        m = next((os.path.join(d, n) for n in os.listdir(d) if n.lower() == 'manifest.json'), None)
+        if not m:
+            return None
+        with open(m, encoding='utf-8', errors='replace') as f:
+            j = json.load(f)
+    except (OSError, ValueError, StopIteration):
+        return None
+    for key, k in (('start_prg', 'prg'), ('start_bas', 'bas')):
+        name = j.get(key) if isinstance(j, dict) else None
+        if isinstance(name, str) and name:
+            want = os.path.normpath(os.path.join(d, name))
+            if not (want + os.sep).startswith(os.path.normpath(d) + os.sep):
+                return None
+            # names on the X16 side are case-insensitive
+            for n in os.listdir(os.path.dirname(want)):
+                if n.lower() == os.path.basename(want).lower():
+                    return os.path.join(os.path.dirname(want), n), k
+    return None
+
+
+def unzip_safe(zpath):
+    """Unpack zpath into a sibling folder (once); returns the folder. Refuses unsafe paths."""
+    out = re.sub(r'\.zip$', '', zpath, flags=re.I)
+    if os.path.isdir(out):
+        return out
+    with zipfile.ZipFile(zpath) as z:
+        names = z.namelist()
+        for n in names:
+            norm = os.path.normpath(n)
+            if n.startswith('/') or norm.startswith('..') or os.path.isabs(norm):
+                raise ValueError('unsafe path in zip: %s' % n)
+        tmp = out + '.x16browse.tmp'
+        shutil.rmtree(tmp, ignore_errors=True)
+        z.extractall(tmp)
+    # a zip holding one folder: use that folder's contents
+    inner = [x for x in os.listdir(tmp) if not x.startswith(('.', '__MACOSX'))]
+    src = os.path.join(tmp, inner[0]) if len(inner) == 1 and os.path.isdir(os.path.join(tmp, inner[0])) else tmp
+    os.rename(src, out)
+    shutil.rmtree(tmp, ignore_errors=True)
+    return out
+
+
+def kind(path, isdir):
+    """What Enter does: boot, manifest, zip, prg, bas, basl, music, image, text, dir, other."""
+    if isdir:
+        if autoboot(path):
+            return 'boot'
+        return 'manifest' if manifest_start(path) else 'dir'
+    n = os.path.basename(path).lower()
+    if n.endswith('.zip'):
+        return 'zip'
+    if n == 'autoboot.x16':
+        return 'boot'
+    if n.endswith('.prg'):
+        return 'prg'
+    if n.endswith('.bas') or n.endswith('.bas.txt'):
+        if is_basic_listing(path):
+            return 'bas'
+        try:
+            with open(path, 'rb') as f:
+                if f.read(2) == b'\x01\x08':
+                    return 'prg'
+        except OSError:
+            pass
+        return 'text'
+    if n.endswith('.basl'):
+        return 'basl'
+    if n.endswith(MUSIC_EXT):
+        return 'music'
+    if n.endswith(IMAGE_EXT):
+        return 'image'
+    if n.endswith(TEXT_EXT) or n.startswith('readme'):
+        return 'text'
+    if '.' not in n:
+        # extensionless programs (e.g. the Infocom interpreters) load at $0801
+        try:
+            with open(path, 'rb') as f:
+                if f.read(2) == b'\x01\x08':
+                    return 'prg'
+        except OSError:
+            pass
+    return 'other'
+
+
+def prebuilt(path):
+    """The ready-built NAME.PRG next to a NAME.BASL / NAME.BAS.TXT listing, if any."""
+    d, n = os.path.split(path)
+    stem = re.sub(r'(\.bas\.txt|\.basl|\.bas)$', '', n, flags=re.I).lower()
+    try:
+        for x in os.listdir(d):
+            if x.lower() == stem + '.prg':
+                return os.path.join(d, x)
+    except OSError:
+        pass
+    return None
+
+
+RUNNABLE = ('boot', 'manifest', 'zip', 'prg', 'bas', 'basl', 'music', 'image')
+WHAT = {'boot': 'Enter boots it (AUTOBOOT.X16)', 'manifest': 'Enter runs its manifest.json start file',
+        'zip': 'Enter unpacks it here and runs it', 'prg': 'Enter loads and runs it',
+        'bas': 'Enter types this BASIC listing in and runs it (or its .PRG)',
+        'basl': 'Enter BASLOADs and runs it (or its ready-built .PRG)',
+        'music': 'Enter opens Melodius here: pick the song', 'text': 'Enter shows it in less',
+        'image': 'Enter opens the image viewer here', 'dir': 'Enter opens the folder',
+        'other': 'Data file (used by a program; nothing to run)'}
+
+
+def read_text(path, limit=None):
+    """Text of an X16 file for viewing: CR line ends, PETSCII control codes, XINFO tags."""
+    with open(path, 'rb') as f:
+        raw = f.read(limit) if limit else f.read()
+    t = raw.decode('latin-1').replace('\r\n', '\n').replace('\r', '\n')
+    t = re.sub(r'<(CON|TAG|XLINK|TLINK):[^>]*>', '', t)
+    return ''.join(c if c in '\n\t' or 32 <= ord(c) < 127 or ord(c) >= 160 else ' ' for c in t)
+
+
+# ---------------------------------------------------------------- launching
+class Launcher:
+    def __init__(self, emu, lib):
+        self.emu, self.lib = emu, lib
+        self.procs = []
+
+    def collection(self, path):
+        """Top folder of the collection holding path: the X16's drive 8."""
+        rel = os.path.relpath(path, self.lib)
+        top = rel.split(os.sep)[0]
+        return os.path.join(self.lib, top) if top not in ('.', '..') else self.lib
+
+    def argv(self, path, k):
+        """x16emu arguments for running path (of kind k); returns (argv, note) or (None, why)."""
+        root = self.collection(path)
+        here = path if os.path.isdir(path) else os.path.dirname(path)
+        if k == 'boot':
+            here = path if os.path.isdir(path) else os.path.dirname(path)
+            run = []
+        elif k == 'ready':
+            run = []
+        elif k == 'prg':
+            run = ['-prg', path, '-run']
+        elif k in ('bas', 'basl') and prebuilt(path):
+            run = ['-prg', prebuilt(path), '-run']
+        elif k == 'bas':
+            run = ['-bas', path, '-run']
+        elif k == 'manifest':
+            start, sk = manifest_start(path)
+            run = ['-prg', start, '-run'] if sk == 'prg' else ['-bas', start, '-run']
+        elif k == 'basl':
+            os.makedirs(STATE, exist_ok=True)
+            typed = os.path.join(STATE, 'basload.txt')
+            with open(typed, 'w') as f:
+                f.write('BASLOAD "%s"\n' % os.path.basename(path))
+            run = ['-bas', typed, '-run']
+        elif k in ('music', 'image'):
+            sd = os.path.join(self.lib, 'sd')
+            player = os.path.join(sd, PLAYERS[k])
+            if not os.path.isfile(player):
+                return None, 'needs the launch SD collection (%s)' % PLAYERS[k]
+            run = ['-prg', player, '-run']
+        else:
+            return None, 'nothing to run'
+        return [self.emu, '-fsroot', root, '-startin', here] + EMU_EXTRA + run, ''
+
+    def start(self, argv):
+        os.makedirs(STATE, exist_ok=True)
+        if shutil.which(argv[0]) is None and not os.access(argv[0], os.X_OK):
+            return 'x16emu not found (%s): run scripts/install-x16emu.sh or use --emu' % argv[0]
+        self.procs = [p for p in self.procs if p.poll() is None]
+        log = open(os.path.join(STATE, 'x16emu.log'), 'w')
+        self.procs.append(subprocess.Popen(argv, cwd=STATE, stdin=subprocess.DEVNULL, stdout=log,
+                                           stderr=subprocess.STDOUT, start_new_session=True))
+        with open(os.path.join(STATE, 'last.json'), 'w') as f:
+            json.dump(argv, f)
+        return ''
+
+    def last(self):
+        try:
+            with open(os.path.join(STATE, 'last.json')) as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return None
+
+
+# ---------------------------------------------------------------- TUI
+class Browser:
+    def __init__(self, scr, lib, launcher, start):
+        self.scr, self.lib, self.L = scr, lib, launcher
+        self.path = start
+        self.cache, self.sel, self.top = {}, {}, 0
+        self.filter = ''
+        self.search = None          # (term, [entries]) while showing search results
+        self.index = None
+        self.previews = {}
+        self.msg = 'Enter: run / open   Right: look inside   s: search   ?: help   q: quit'
+
+    # --- data: entries are (name, isdir, size, fullpath)
+    def listdir(self, path):
+        if path not in self.cache:
+            dirs, files = [], []
+            try:
+                names = os.listdir(path)
+            except OSError as e:
+                self.msg = 'cannot open: %s' % e
+                names = []
+            for n in names:
+                if n.startswith('.'):
+                    continue
+                p = os.path.join(path, n)
+                if os.path.isdir(p):
+                    dirs.append((n, True, 0, p))
+                else:
+                    try:
+                        files.append((n, False, os.path.getsize(p), p))
+                    except OSError:
+                        pass
+            key = lambda e: e[0].lower()
+            self.cache[path] = sorted(dirs, key=key) + sorted(files, key=key)
+        return self.cache[path]
+
+    def entries(self):
+        ents = self.search[1] if self.search else self.listdir(self.path)
+        if self.filter:
+            f = self.filter.lower()
+            ents = [e for e in ents if f in e[0].lower()]
+        return ents
+
+    def build_index(self):
+        if self.index is None:
+            self.status('Indexing %s ...' % self.lib)
+            idx = []
+            for d, dirs, files in os.walk(self.lib):
+                dirs[:] = sorted(x for x in dirs if not x.startswith('.') and x != '.git')
+                for n in dirs:
+                    idx.append((os.path.join(d, n), True))
+                for n in files:
+                    idx.append((os.path.join(d, n), False))
+            self.index = idx
+        return self.index
+
+    # --- drawing
+    def status(self, text):
+        self.msg = text
+        h, w = self.scr.getmaxyx()
+        self.scr.addnstr(h - 1, 0, (' ' + text).ljust(w)[:w - 1], w - 1, curses.A_REVERSE)
+        self.scr.refresh()
+
+    def rel(self, p):
+        r = os.path.relpath(p, self.lib)
+        return '' if r == '.' else r
+
+    def preview(self, e):
+        """Lines for the side panel describing entry e."""
+        name, isdir, size, p = e
+        if p in self.previews:
+            return self.previews[p]
+        k = kind(p, isdir)
+        out = [name + ('/' if isdir else ''), WHAT.get(k, ''), '']
+        try:
+            if isdir:
+                ents = self.listdir(p)
+                nd = sum(1 for x in ents if x[1])
+                out.append('%d folders, %d files' % (nd, len(ents) - nd))
+                docs = [x for x in ents if not x[1] and kind(x[3], False) == 'text'
+                        and not x[0].upper().startswith(('LICENSE', 'BUGLIST'))]
+                docs.sort(key=lambda x: (not x[0].upper().startswith('README'), x[0]))
+                if docs:
+                    out += ['', '-- %s --' % docs[0][0]] + read_text(docs[0][3], 4000).split('\n')[:40]
+                else:
+                    out += [''] + [x[0] + ('/' if x[1] else '') for x in ents[:40]]
+            else:
+                out.append(human(size))
+                if k in ('text', 'bas', 'basl'):
+                    out += [''] + read_text(p, 4000).split('\n')[:40]
+        except OSError as ex:
+            out.append(str(ex))
+        self.previews[p] = out
+        return out
+
+    def draw(self):
+        s = self.scr
+        s.erase()
+        h, w = s.getmaxyx()
+        ents = self.entries()
+        idx = min(self.sel.get(self.key(), 0), max(0, len(ents) - 1))
+        where = ('search: %s' % self.search[0]) if self.search else ('~x16/' + self.rel(self.path))
+        title = ' x16browse  %s%s ' % (where, ('  [filter: %s]' % self.filter) if self.filter else '')
+        s.addnstr(0, 0, title.ljust(w), w, curses.color_pair(4) | curses.A_BOLD)
+        side = w >= 100
+        lw = w * 3 // 5 if side else w
+        listh = max(1, h - 3)
+        if idx < self.top:
+            self.top = idx
+        elif idx >= self.top + listh:
+            self.top = idx - listh + 1
+        for row, i in enumerate(range(self.top, min(len(ents), self.top + listh))):
+            name, isdir, size, p = ents[i]
+            label = self.rel(p) if self.search else name
+            k = kind(p, isdir)
+            if isdir:
+                mark = '>' if k == 'boot' else ' '
+                label += '/'
+                right = ''
+                attr = curses.color_pair(2 if k == 'boot' else 1) | curses.A_BOLD
+            else:
+                mark = ' '
+                right = human(size)
+                attr = curses.color_pair(2) if k in RUNNABLE else \
+                    curses.color_pair(3) if k == 'text' else curses.A_DIM
+            line = (' %s %s' % (mark, label))[:lw - 9].ljust(lw - 9) + right.rjust(8)
+            if i == idx:
+                attr |= curses.A_REVERSE
+            s.addnstr(1 + row, 0, line.ljust(lw), lw, attr)
+        if not ents:
+            s.addnstr(2, 2, '(no match)' if (self.filter or self.search) else '(empty)', lw - 2)
+        if side and ents:
+            pw = w - lw - 2
+            for j in range(1, h - 2):
+                s.addch(j, lw, curses.ACS_VLINE, curses.A_DIM)
+            for j, line in enumerate(self.preview(ents[idx])[:h - 3]):
+                attr = curses.A_BOLD if j == 0 else curses.color_pair(2) if j == 1 else 0
+                s.addnstr(1 + j, lw + 2, line.expandtabs(4), pw, attr)
+        s.addnstr(h - 2, 0, ' > = boots   green = runs   cyan = folder   yellow = text '.ljust(w), w, curses.A_DIM)
+        s.addnstr(h - 1, 0, (' ' + self.msg).ljust(w)[:w - 1], w - 1, curses.A_REVERSE)
+        s.refresh()
+
+    # --- navigation
+    def key(self):
+        return ('?search', self.search[0]) if self.search else self.path
+
+    def current(self):
+        ents = self.entries()
+        if not ents:
+            return None
+        return ents[min(self.sel.get(self.key(), 0), len(ents) - 1)]
+
+    def move(self, d):
+        n = len(self.entries())
+        self.sel[self.key()] = max(0, min(n - 1, self.sel.get(self.key(), 0) + d)) if n else 0
+
+    def go(self, path, select=None):
+        self.search, self.filter, self.top = None, '', 0
+        self.path = path
+        if select:
+            names = [e[3] for e in self.listdir(path)]
+            if select in names:
+                self.sel[path] = names.index(select)
+
+    def up(self):
+        if self.search:
+            self.search, self.filter = None, ''
+            self.msg = ''
+            return
+        if os.path.realpath(self.path) == os.path.realpath(self.lib):
+            self.msg = 'Already at the top of the library'
+            return
+        self.go(os.path.dirname(self.path), select=self.path)
+
+    # --- actions
+    def run_path(self, p, k):
+        argv, why = self.L.argv(p, k)
+        if argv is None:
+            self.msg = 'Cannot run %s: %s' % (os.path.basename(p), why)
+            return
+        err = self.L.start(argv)
+        here = p if os.path.isdir(p) else os.path.dirname(p)
+        hint = {'music': '  (pick the song in Melodius)',
+                'image': '  (Enter in the viewer shows every picture here)'}.get(k, '')
+        if k in ('bas', 'basl') and prebuilt(p):
+            hint = '  (ran the ready-built %s)' % os.path.basename(prebuilt(p))
+        if k not in ('boot', 'ready') and autoboot(here):
+            hint = "  (this folder's AUTOBOOT.X16 starts instead, like on a real X16)"
+        self.msg = err or ('x16emu started: %s%s' % (self.rel(p) or '~x16', hint))
+
+    def activate(self, open_only=False):
+        e = self.current()
+        if not e:
+            return
+        name, isdir, _, p = e
+        k = kind(p, isdir)
+        if isdir and (open_only or k == 'dir'):
+            self.go(p)
+        elif k == 'zip':
+            self.open_zip(p)
+        elif k in RUNNABLE:
+            self.run_path(p, k)
+        elif k == 'text':
+            self.view(p)
+        else:
+            self.msg = '%s: data file, nothing to run (it belongs to a program here)' % name
+
+    def open_zip(self, p):
+        self.status('Unpacking %s ...' % os.path.basename(p))
+        try:
+            d = unzip_safe(p)
+        except (OSError, ValueError, zipfile.BadZipFile) as ex:
+            self.msg = 'Cannot unpack %s: %s' % (os.path.basename(p), ex)
+            return
+        self.cache.pop(os.path.dirname(p), None)
+        self.previews.pop(d, None)
+        self.index = None
+        k = kind(d, True)
+        if k in ('boot', 'manifest'):
+            self.run_path(d, k)
+            return
+        progs = [e for e in self.listdir(d) if not e[1] and kind(e[3], False) in ('prg', 'bas')]
+        if len(progs) == 1:
+            self.run_path(progs[0][3], kind(progs[0][3], False))
+            return
+        self.go(d)
+        self.msg = 'Unpacked to %s: pick the program to run' % self.rel(d)
+
+    def open_forum(self):
+        opener = shutil.which('xdg-open') or shutil.which('open')
+        if not opener:
+            self.msg = 'Open %s in your browser' % FORUM
+            return
+        subprocess.Popen([opener, FORUM], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                         start_new_session=True)
+        self.msg = 'Opened the forum Downloads board. Save files into ~/x16/forum, then run them here'
+
+    def view(self, p=None):
+        if p is None:
+            e = self.current()
+            if not e or e[1]:
+                return
+            p = e[3]
+        os.makedirs(STATE, exist_ok=True)
+        tmp = os.path.join(STATE, 'view.txt')
+        with open(tmp, 'w') as f:
+            f.write('%s\n\n' % self.rel(p))
+            f.write(read_text(p))
+        curses.endwin()
+        subprocess.call(shlex.split(os.environ.get('PAGER', 'less')) + [tmp])
+        self.scr.refresh()
+
+    def boot_ready(self):
+        e = self.current()
+        here = self.path if (self.search or not e or not e[1]) else e[3]
+        if self.search and e:
+            here = e[3] if e[1] else os.path.dirname(e[3])
+        self.run_path(here, 'ready')
+
+    def collection_menu(self):
+        root = self.L.collection(self.path if not self.search else (self.current() or (0, 0, 0, self.lib))[3])
+        if not autoboot(root):
+            self.msg = '%s has no AUTOBOOT.X16 menu' % (self.rel(root) or '~x16')
+            return
+        self.run_path(root, 'boot')
+
+    def rerun(self):
+        argv = self.L.last()
+        if not argv:
+            self.msg = 'Nothing run yet'
+            return
+        self.msg = self.L.start(argv) or 'x16emu started again'
+
+    def prompt(self, label, initial=''):
+        h, w = self.scr.getmaxyx()
+        curses.curs_set(1)
+        buf = initial
+        while True:
+            self.scr.addnstr(h - 1, 0, (' %s%s' % (label, buf)).ljust(w)[:w - 1], w - 1, curses.A_REVERSE)
+            self.scr.move(h - 1, min(w - 2, len(label) + len(buf) + 1))
+            k = self.scr.get_wch()
+            if k in ('\n', '\r', curses.KEY_ENTER):
+                break
+            if k == '\x1b':
+                buf = None
+                break
+            if k in (curses.KEY_BACKSPACE, '\x7f', '\b'):
+                buf = buf[:-1]
+            elif isinstance(k, str) and k.isprintable():
+                buf += k
+            if label == '/':
+                self.filter = buf
+                self.sel[self.key()] = 0
+                self.draw()
+        curses.curs_set(0)
+        return buf
+
+    def ask_filter(self):
+        r = self.prompt('/', self.filter)
+        self.filter = r or ''
+        self.msg = ('filter: %s  (Esc clears)' % self.filter) if self.filter else ''
+
+    def ask_search(self):
+        term = self.prompt('search library: ')
+        if not term:
+            self.msg = ''
+            return
+        t = term.lower()
+        hits = []
+        for p, isdir in self.build_index():
+            if t in os.path.basename(p).lower():
+                hits.append((os.path.basename(p), isdir, 0 if isdir else os.path.getsize(p), p))
+        # bootable folders and runnable files first
+        hits.sort(key=lambda e: (kind(e[3], e[1]) not in RUNNABLE, self.rel(e[3]).lower()))
+        self.search, self.filter, self.top = (term, hits), '', 0
+        self.sel[self.key()] = 0
+        self.msg = '%d matches for "%s"  (Left or Esc to leave the search)' % (len(hits), term)
+
+    def help(self):
+        curses.endwin()
+        os.makedirs(STATE, exist_ok=True)
+        p = os.path.join(STATE, 'help.txt')
+        with open(p, 'w') as f:
+            f.write(__doc__)
+        subprocess.call(['less', p])
+        self.scr.refresh()
+
+    def loop(self):
+        while True:
+            self.L.procs = [p for p in self.L.procs if p.poll() is None]
+            self.draw()
+            k = self.scr.get_wch()
+            h = self.scr.getmaxyx()[0]
+            if k in ('q', 'Q'):
+                return
+            elif k in (curses.KEY_UP, 'k'):
+                self.move(-1)
+            elif k in (curses.KEY_DOWN, 'j'):
+                self.move(1)
+            elif k == curses.KEY_PPAGE:
+                self.move(-(h - 4))
+            elif k == curses.KEY_NPAGE:
+                self.move(h - 4)
+            elif k in (curses.KEY_HOME, 'g'):
+                self.sel[self.key()] = 0
+            elif k in (curses.KEY_END, 'G'):
+                self.move(10 ** 6)
+            elif k in ('\n', '\r', curses.KEY_ENTER):
+                self.activate()
+            elif k in (curses.KEY_RIGHT, 'l'):
+                self.activate(open_only=True)
+            elif k in (curses.KEY_LEFT, 'h', curses.KEY_BACKSPACE, '\x7f', '\b'):
+                self.up()
+            elif k == 'b':
+                self.boot_ready()
+            elif k == 'm':
+                self.collection_menu()
+            elif k == 'r':
+                self.rerun()
+            elif k == 'o':
+                self.open_forum()
+            elif k == 'v':
+                self.view()
+            elif k == '/':
+                self.ask_filter()
+            elif k == 's':
+                self.ask_search()
+            elif k == '\x1b':
+                if self.filter:
+                    self.filter, self.msg = '', ''
+                elif self.search:
+                    self.up()
+            elif k == '?':
+                self.help()
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--lib', default=os.environ.get('X16BROWSE_LIB', os.path.expanduser('~/x16')))
+    ap.add_argument('--emu', default=os.environ.get('X16EMU', 'x16emu'))
+    ap.add_argument('--path', default='', help='start folder inside the library')
+    a = ap.parse_args()
+    lib = os.path.realpath(os.path.expanduser(a.lib))
+    if not os.path.isdir(lib):
+        raise SystemExit('x16browse: no library at %s (run scripts/install-x16-software.sh, or --lib DIR)' % lib)
+    start = os.path.realpath(os.path.join(lib, a.path.strip('/')))
+    if not (start + os.sep).startswith(lib + os.sep) and start != lib or not os.path.isdir(start):
+        start = lib
+    locale.setlocale(locale.LC_ALL, '')
+    os.environ.setdefault('ESCDELAY', '25')
+
+    def run(scr):
+        curses.curs_set(0)
+        curses.use_default_colors()
+        curses.init_pair(1, curses.COLOR_CYAN, -1)                   # folders
+        curses.init_pair(2, curses.COLOR_GREEN, -1)                  # runnable
+        curses.init_pair(3, curses.COLOR_YELLOW, -1)                 # text
+        curses.init_pair(4, curses.COLOR_WHITE, curses.COLOR_BLUE)   # title bar, X16 blue
+        scr.keypad(True)
+        Browser(scr, lib, Launcher(a.emu, lib), start).loop()
+    curses.wrapper(run)
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except KeyboardInterrupt:
+        pass

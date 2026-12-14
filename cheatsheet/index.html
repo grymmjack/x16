@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Commander X16 cheatsheet</title>
-<meta name="claude:search" content="A dense one-page reference for the Commander X16 retro computer and its x16emu emulator (release 49): where to find software and the launch SD collection, emulator hotkeys, command-line options, debugger keys, memory map, VERA video registers, BASIC V2 X16 statements, KERNAL calls, CMDR-DOS commands and the machine-language monitor. Styled like the X16 blue boot screen with a rainbow X logo. Also known as a quick reference card or crib sheet.">
+<meta name="claude:search" content="A dense one-page reference for the Commander X16 retro computer and its x16emu emulator (release 49): where to find software, the launch SD collection and the x16browse terminal browser, emulator hotkeys, command-line options, debugger keys, memory map, VERA video registers, BASIC V2 X16 statements, KERNAL calls, CMDR-DOS commands and the machine-language monitor. Styled like the X16 blue boot screen with a rainbow X logo. Also known as a quick reference card or crib sheet.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=Press+Start+2P&display=swap">
 <style>
@@ -137,8 +137,8 @@ footer.band{background:var(--deep);color:var(--mute);font-size:14px}
    <div class="copyrow"><h3>Run it</h3><button type="button" id="cp">Copy</button></div>
 <pre id="qs"><span class="c"># launch (ROM is found next to the binary)</span>
 x16emu -scale 2 -rtc
-<span class="c"># software collection, boots to a menu</span>
-x16-launch
+<span class="c"># browse + run the software collection</span>
+x16browse
 <span class="c"># share a host folder as drive 8</span>
 x16emu -fsroot ~/x16 -startin ~/x16
 <span class="c"># load + run a program</span>
@@ -174,9 +174,11 @@ x16-launch --list GAMES     <span class="c"># folder contents</span>
 x16-launch -- -warp         <span class="c"># x16emu options</span></pre>
    <p class="note">The community-built card that shipped with the X16: about 6,000 files in <code>~/x16/sd</code>, served as drive 8. Titles boot from their folder's <code>AUTOBOOT.X16</code>. Install with <code>scripts/install-x16-software.sh</code> in grymmjack/x16.</p>
   </div>
+  <div class="p"><h3>x16browse (TUI, like a2browse)</h3><table><tbody id="xbk"></tbody></table>
+   <p class="note">Enter boots an <code>AUTOBOOT.X16</code> folder (marked &gt;), runs a .PRG, types in a .BAS listing, BASLOADs a .BASL, opens .ZSM/.MID in Melodius and images in the viewer, and unpacks a forum .ZIP then runs its <code>manifest.json</code> start file.</p></div>
   <div class="p scroll"><h3>What's on the card</h3><table><tbody id="sdc"></tbody></table></div>
   <div class="p"><h3>More sources</h3><table><tbody>
-   <tr><td><a href="https://cx16forum.com/forum/viewforum.php?f=29">cx16forum Downloads</a></td><td>Main library: games, demos, apps. “Try It Now” runs them in the web emulator. Many older uploads target ROM R38 and won't run on R49.</td></tr>
+   <tr><td><a href="https://cx16forum.com/forum/viewforum.php?f=29">cx16forum Downloads</a></td><td>About 600 topics: Demoscene 140, Games 125, Misc 63, Dev tools 37, Productivity 29, Audio 16, Graphics 15, plus an Archive of 128 older uploads that may not run on R49. “Try It Now” runs them in the web emulator. Save downloads to <code>~/x16/forum</code> (or press <kbd>o</kbd> in x16browse).</td></tr>
    <tr><td><a href="https://itch.io/games/tag-commander-x16">itch.io</a></td><td>Free and paid releases: Xcadia, Grid Guard, Trainyard, Tetriblox, Laserforce, Tomb of Anneis.</td></tr>
    <tr><td><a href="https://github.com/X16Community/x16-demo">x16-demo</a></td><td>Official demos and BASIC sources, cloned to <code>~/x16/x16-demo</code>: <code>x16emu -bas basic/raytracer.bas -run</code></td></tr>
    <tr><td><a href="https://archive.org/details/8-bit-productions-commander-x-16-games.-7z">archive.org</a></td><td>A 2022 game set from the R38 era.</td></tr>
@@ -345,6 +347,7 @@ panels('opts',[
 ]);
 
 rows('fk',[['!F1','LIST'],['!F2','SAVE"@: (save, overwrite)'],['!F3','LOAD"'],['!F4','40/80 columns (then Return)'],['!F5','RUN'],['!F6','MONITOR'],['!F7','DOS"$ directory'],['!F8','DOS" command']]);
+rows('xbk',[['!Enter','Run it (folder: open)'],['!Right / Left','Into / out of a folder'],['!s','Search the whole library'],['!/','Filter this folder'],['!b','Boot to READY. here'],['!m','Collection menu (AUTOBOOT.X16)'],['!r','Run the last thing again'],['!v','View a text file'],['!o','Forum Downloads in browser'],['!?  q','Help, quit']]);
 rows('sdc',[['`GAMES','22 titles: Planet X16, Chase Vault, Rally Speedway, Rock Runner, Scumbotron, Vindicator, PETSCII Robots, Tetrads, Brixx, Montezuma, Mine Rescue, KG3D'],['`GAMES-PET','PETSCII games: Portal16, Trainyard, Pac-Man, Petaxian, Tehtriz'],['`GAMES-TEXT','Infocom adventures on a Z-machine: Zork I–III, Hitchhiker\'s Guide, Planetfall, Trinity'],['`GAMES-DEMO','Playable previews: Mega Man, X16 Wars, Take to the Skies'],['`BASIC-GAMES','Crazy Boulders/Lander/Snake/Tetro, Hangman, Velocity, Wordle'],['`DEMOS','Bad Apple, Kefrens bars, VERA FX, X16 Tribute, Sonic, slideshow'],['`BASIC-DEMOS','Fractals, starfield, Mystify, Life; .BAS.TXT sources alongside'],['`MUSIC','DreamTracker, Melodius, ZSM and MIDI players with songs'],['`APPS','Paint, PETDraw, image/WAV/MIDI players, file manager, hex editor, calculator'],['`DEV','Assembler, ASM editor, BASLOAD, Forth, Tiny Pascal'],['`XINFO','Hyperlinked X16 guide'],['`SYSTEM','ROM/SMC/VERA update, RAM and joystick tests']]);
 rows('ed',[['!Pause / Ctrl+C','RUN/STOP: break a program'],['!Shift+Home','Clear screen'],['!Insert','Insert a space (also Shift+Backspace)'],['!Ctrl+O','ISO (ASCII) character mode'],['!Ctrl+N','Upper/lower-case charset'],['`MENU','Utility menu: keyboard layout, clock, display']]);
 rows('pad',[['!X / Ctrl','A'],['!Z / Alt','B'],['!S','X'],['!A','Y'],['!D','L'],['!C','R'],['!Shift','SELECT'],['!Enter','START'],['!Arrows','D-pad']]);
