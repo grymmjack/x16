@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Commander X16 cheatsheet</title>
+<meta name="claude:search" content="A dense one-page reference for the Commander X16 retro computer and its x16emu emulator (release 49): emulator hotkeys, command-line options, debugger keys, memory map, VERA video registers, BASIC V2 X16 statements, KERNAL calls, CMDR-DOS commands and the machine-language monitor. Styled like the X16 blue boot screen with a rainbow X logo. Also known as a quick reference card or crib sheet.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;600&family=Press+Start+2P&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0000aa;--deep:#00007a;--panel:#000090;--ink:#fff;--mute:#bbbbbb;--key:#eeee77;--code:#aaffee;--hot:#ff7777;--lb:#0088ff;
+--mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;--pix:"Press Start 2P",var(--mono)}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+a{color:var(--code)}
+code,kbd,.m{font-family:var(--mono);font-size:.92em}
+code{color:var(--code);overflow-wrap:anywhere}
+kbd{color:var(--key);white-space:nowrap}
+.band{padding:clamp(24px,4vw,56px) max(4vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--deep);padding-bottom:clamp(20px,3vw,40px)}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(20px,3vw,44px);align-items:center}
+h1{font:400 clamp(22px,3.4vw,38px)/1.25 var(--pix);margin:0 0 14px;letter-spacing:0}
+.lede{color:var(--mute);margin:0 0 18px;max-width:62ch}
+/* the monitor */
+.crt{background:#1b1b22;border-radius:18px;padding:clamp(10px,2vw,20px);box-shadow:0 18px 0 -6px #0b0b10,inset 0 2px 0 #3a3a46}
+.scr{background:var(--bg);border-radius:6px;aspect-ratio:4/3;padding:5% 5.5%;font:clamp(6px,.95vw,12px)/1.55 var(--pix);color:#fff;overflow:hidden;display:grid;grid-template-rows:auto 1fr;gap:6%}
+.boot{display:grid;grid-template-columns:auto 1fr;gap:6%;align-items:center}
+.boot svg{width:clamp(48px,8vw,104px);height:auto}
+.scr p{margin:0}.boot p{white-space:nowrap}
+.cur{background:#fff;color:var(--bg);animation:b 1s steps(1) infinite}
+@keyframes b{50%{background:transparent;color:#fff}}
+@media(prefers-reduced-motion:reduce){.cur{animation:none}}
+.cap{font-size:13px;color:var(--mute);text-align:center;margin-top:10px}
+.quick{display:grid;gap:10px}
+.copyrow{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.copyrow h3{margin:0}
+button{font:600 14px var(--mono);color:var(--bg);background:var(--key);border:0;border-radius:4px;min-height:36px;padding:0 14px;cursor:pointer}
+button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
+pre{margin:0;background:var(--deep);padding:12px 14px;border-radius:6px;overflow-x:auto;font:14px/1.55 var(--mono);color:var(--code)}
+pre .c{color:var(--mute)}
+nav.scroll{display:flex;gap:6px 14px;flex-wrap:nowrap;overflow-x:auto;padding:12px max(4vw,16px);background:#000066;font-size:14px;position:sticky;top:0;z-index:2}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;padding:6px 2px;border-bottom:2px solid transparent}
+nav.scroll a:hover{border-color:var(--key)}
+.stripe{height:8px;background:linear-gradient(90deg,#c4c 0 16.6%,#0088ff 0 33.3%,#0c5 0 50%,#ee7 0 66.6%,#d85 0 83.3%,#f77 0)}
+section{margin-bottom:clamp(28px,4vw,48px)}
+h2{font:400 clamp(16px,2vw,20px)/1.4 var(--pix);color:var(--key);margin:0 0 16px}
+h3{font-size:15px;font-weight:600;margin:0 0 8px;color:var(--ink)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px 28px;align-items:start}
+.grid.w{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+.p{background:var(--panel);border-radius:8px;padding:14px 16px}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th{text-align:left;font-weight:600;color:var(--mute);font-size:13px;padding:4px 8px 6px 0;border-bottom:1px solid #3333cc}
+td{padding:4px 10px 4px 0;vertical-align:top;border-bottom:1px solid #1a1ab0}
+tr:last-child td{border-bottom:0}
+td:first-child{white-space:nowrap}
+.scroll{overflow-x:auto}
+.note{font-size:14px;color:var(--mute);margin:8px 0 0}
+/* memory bar */
+.mem{display:flex;height:64px;border-radius:6px;overflow:hidden;font:12px/1.2 var(--mono);margin-bottom:6px}
+.mem div{display:flex;flex-direction:column;justify-content:center;padding:0 8px;color:#000;overflow:hidden}
+.memaddr{display:flex;font:12px var(--mono);color:var(--mute)}
+.memaddr span{flex:none}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+.sw div{display:flex;align-items:center;gap:8px;font-size:13px}
+.sw i{width:26px;height:26px;border-radius:4px;flex:none;box-shadow:inset 0 0 0 1px #fff4}
+footer.band{background:var(--deep);color:var(--mute);font-size:14px}
+@media(max-width:820px){.hero{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}td:first-child{white-space:normal}}
+@media print{
+ :root{--bg:#fff;--deep:#fff;--panel:#fff;--ink:#000;--mute:#444;--key:#000080;--code:#000080;--hot:#a00}
+ @page{size:letter;margin:9mm}
+ body{font-size:10.5px}
+ nav.scroll,.copyrow button,.cap{display:none}
+ .band{padding:10px 0}
+ .hero{grid-template-columns:1.4fr 1fr;gap:16px}
+ .crt{box-shadow:none;padding:8px}.scr{background:#0000aa;color:#fff;font-size:8px}
+ .cur{animation:none}
+ h1{font-size:20px}h2{font-size:12px;margin-bottom:6px;border-bottom:2px solid #000080;padding-bottom:4px}
+ h3{font-size:11px;margin-bottom:3px}
+ section{margin-bottom:12px;break-inside:auto}
+ .grid,.grid.w{grid-template-columns:1fr 1fr;gap:8px 18px}
+ .p{padding:0;break-inside:avoid}
+ table{font-size:9.5px}th{font-size:9px;padding:2px 6px 2px 0}td{padding:1.5px 6px 1.5px 0;border-color:#ccd}
+ pre{background:#f1f1fb;color:#000080;font-size:9.5px;padding:6px 8px}
+ .mem{height:40px;font-size:9px}.memaddr{font-size:9px}
+ .sw{grid-template-columns:repeat(8,1fr)}.sw div{font-size:9px}.sw i{width:14px;height:14px;box-shadow:inset 0 0 0 1px #0004}
+ .note{font-size:9.5px}
+ a{color:#000080}
+ .stripe{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+ .mem,.sw i,.scr{print-color-adjust:exact;-webkit-print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+<header class="band">
+ <div class="wrap hero">
+  <div>
+   <h1>Commander X16 cheatsheet</h1>
+   <p class="lede">The x16emu emulator (release 49 “Pyrite”) and the machine inside it on one page: hotkeys, switches, debugger, memory, VERA, BASIC, KERNAL, DOS and monitor. Sourced from the emulator README and the X16 Programmer's Reference Guide.</p>
+   <div class="crt">
+    <div class="scr" aria-label="X16 boot screen">
+     <div class="boot">
+      <svg viewBox="0 0 100 100" aria-hidden="true">
+       <g stroke-width="13" stroke-linecap="square">
+        <line x1="14" y1="14" x2="86" y2="86" stroke="#cc44cc"/>
+        <line x1="86" y1="14" x2="14" y2="86" stroke="#0088ff"/>
+       </g>
+       <g stroke-width="5">
+        <line x1="20" y1="8" x2="92" y2="80" stroke="#00cc55"/>
+        <line x1="8" y1="20" x2="80" y2="92" stroke="#eeee77"/>
+        <line x1="80" y1="8" x2="8" y2="80" stroke="#dd8855"/>
+        <line x1="92" y1="20" x2="20" y2="92" stroke="#ff7777"/>
+       </g>
+      </svg>
+      <div>
+       <p>**** COMMANDER X16 BASIC V2 ****</p>
+       <p>512K HIGH RAM - ROM VER R49</p>
+       <p>38655 BASIC BYTES FREE</p>
+      </div>
+     </div>
+     <div>
+      <p>READY.</p>
+      <p>10 PRINT "HELLO FROM X16"</p>
+      <p>RUN</p>
+      <p>HELLO FROM X16</p>
+      <p>READY.</p>
+      <p><span class="cur">&nbsp;</span></p>
+     </div>
+    </div>
+   </div>
+   <p class="cap">Boot banner as x16emu r49 prints it; logo drawn after the X16's rainbow X.</p>
+  </div>
+  <div class="quick">
+   <div class="copyrow"><h3>Run it</h3><button type="button" id="cp">Copy</button></div>
+<pre id="qs"><span class="c"># launch (ROM is found next to the binary)</span>
+x16emu -scale 2 -rtc
+<span class="c"># share a host folder as drive 8</span>
+x16emu -fsroot ~/x16 -startin ~/x16
+<span class="c"># load + run a program</span>
+x16emu -prg GAME.PRG -run
+x16emu -bas hello.bas -run -pastewarp
+<span class="c"># debugging session, break at $080D</span>
+x16emu -debug 080d -echo
+<span class="c"># 65C816 CPU, 2 MB RAM, 10 MHz</span>
+x16emu -c816 -ram 2048 -mhz 10</pre>
+   <div class="p">
+    <h3>Emulator hotkeys (Linux/Windows; Mac uses ⌘)</h3>
+    <table><tbody id="hk"></tbody></table>
+   </div>
+  </div>
+ </div>
+</header>
+<div class="stripe"></div>
+<nav class="scroll" aria-label="Sections">
+ <a href="#emulator">Emulator</a><a href="#debugger">Debugger</a><a href="#memory">Memory</a><a href="#vera">VERA</a><a href="#basic">BASIC</a><a href="#sound">Sound</a><a href="#kernal">KERNAL</a><a href="#dos">DOS</a><a href="#monitor">Monitor</a>
+</nav>
+
+<main class="band"><div class="wrap">
+
+<section id="emulator">
+ <h2>Emulator options</h2>
+ <div class="grid w" id="opts"></div>
+ <div class="grid" style="margin-top:18px">
+  <div class="p">
+   <h3>Screen editor keys</h3>
+   <table><tbody id="ed"></tbody></table>
+  </div>
+  <div class="p">
+   <h3>Keyboard as SNES pad (joystick 0)</h3>
+   <table><thead><tr><th>Key</th><th>SNES</th></tr></thead><tbody id="pad"></tbody></table>
+  </div>
+  <div class="p">
+   <h3>BASIC text ⇄ tokenized</h3>
+   <p class="note" style="margin-top:0">Text → token: <code>x16emu -bas PROG.BAS</code> (or paste with <kbd>Ctrl+V</kbd>), then <code>SAVE"PROG.PRG"</code>.<br>Token → text: <code>x16emu -echo</code>, <code>LOAD"PROG.PRG"</code>, <code>LIST</code>, copy from the terminal.<br>Filenames: uppercase on the host, unshifted on the X16; <kbd>Ctrl+O</kbd> switches to ISO mode for ASCII.</p>
+  </div>
+ </div>
+</section>
+
+<section id="debugger">
+ <h2>Debugger (start with -debug, open with F12)</h2>
+ <div class="grid">
+  <div class="p"><h3>Keys</h3><table><tbody id="dbk"></tbody></table></div>
+  <div class="p">
+   <h3>Command line</h3>
+   <table><tbody id="dbc"></tbody></table>
+   <p class="note">Prefix a bank to the address: <code>m 4a300</code> dumps RAM bank 4 at $A300 (works for <code>d</code> too). With <code>-debug</code>, the <code>STP</code> opcode ($DB) breaks into the debugger.</p>
+  </div>
+  <div class="p">
+   <h3>Emulator I/O registers $9FB0–$9FBF</h3>
+   <table><tbody id="emr"></tbody></table>
+   <p class="note">Detect the emulator: <code>$9FBE</code> reads $31 ("1") and <code>$9FBF</code> reads $36 ("6").</p>
+  </div>
+ </div>
+</section>
+
+<section id="memory">
+ <h2>Memory map</h2>
+ <div class="mem" role="img" aria-label="64K CPU address space">
+  <div style="flex:62.1;background:#aaffee"><b>Fixed RAM</b>$0000–$9EFF · 40 KB</div>
+  <div style="flex:3;background:#ff7777;padding:0 2px;writing-mode:vertical-rl;font-size:10px;align-items:center">I/O</div>
+  <div style="flex:12.5;background:#eeee77"><b>Hi RAM</b>bank $00</div>
+  <div style="flex:25;background:#cc44cc;color:#fff"><b>ROM / cart</b>bank $01</div>
+ </div>
+ <div class="memaddr"><span style="flex:62.1">$0000</span><span style="flex:3">$9F00</span><span style="flex:12.5">$A000</span><span style="flex:25">$C000–$FFFF</span></div>
+ <p class="note">Writing a bank number to zero-page <code>$00</code> selects which of 256 × 8 KB RAM banks appears at $A000 (bank 0 is KERNAL/DOS, user code starts on bank 1; 512 KB machines stop at bank 63). <code>$01</code> selects the 16 KB ROM bank at $C000: 0–31 system ROM, 32–255 cartridge.</p>
+ <div class="grid" style="margin-top:18px">
+  <div class="p"><h3>Fixed RAM</h3><table><tbody id="ram"></tbody></table></div>
+  <div class="p"><h3>Zero page</h3><table><tbody id="zp"></tbody></table></div>
+  <div class="p"><h3>I/O area $9F00–$9FFF</h3><table><tbody id="io"></tbody></table></div>
+  <div class="p"><h3>ROM banks ($01)</h3><table><tbody id="rom"></tbody></table></div>
+ </div>
+</section>
+
+<section id="vera">
+ <h2>VERA video ($9F20–$9F3F)</h2>
+ <div class="grid w">
+  <div class="p scroll"><h3>Registers</h3><table><thead><tr><th>Addr</th><th>Name</th><th>Bits / use</th></tr></thead><tbody id="vr"></tbody></table>
+   <p class="note"><code>$9F29–$9F2C</code> change meaning with DCSEL (CTRL bits 6:1): 0 = DC_VIDEO / HSCALE / VSCALE / BORDER, 1 = HSTART / HSTOP / VSTART / VSTOP, 2–6 = VERA FX, 63 = version (DC_VER0 reads "V").</p>
+  </div>
+  <div>
+   <div class="p" style="margin-bottom:18px"><h3>VRAM layout used by the KERNAL</h3><table><tbody id="vram"></tbody></table></div>
+   <div class="p"><h3>Write VRAM from 6502</h3>
+<pre>  stz $9F25        <span class="c">; ADDRSEL=0</span>
+  lda #$00 : sta $9F20
+  lda #$B0 : sta $9F21
+  lda #$11 : sta $9F22 <span class="c">; incr 1, bank 1</span>
+  lda #'A' : sta $9F23 <span class="c">; char at 0,0</span>
+  lda #$61 : sta $9F23 <span class="c">; blue on white</span></pre>
+   <p class="note">Text map: 128×64 cells of 2 bytes (screen code, then <code>bg×16+fg</code>) at $1:B000, so a row is $100 bytes. BASIC: <code>VPOKE 1,$B000+Y*256+X*2,C</code>.</p>
+   </div>
+  </div>
+  <div class="p"><h3>ADDRx_H increment (bits 7:4)</h3><table><thead><tr><th>Value</th><th>Step</th><th>Value</th><th>Step</th></tr></thead><tbody id="inc"></tbody></table><p class="note">Set DECR (bit 3) to step backwards.</p></div>
+  <div class="p"><h3>Layer config (L0 $9F2D, L1 $9F34)</h3>
+   <table><tbody id="lc"></tbody></table>
+  </div>
+  <div class="p"><h3>Sprite attributes (128 × 8 bytes at $1:FC00)</h3><table><tbody id="spr"></tbody></table></div>
+  <div class="p"><h3>Default palette 0–15 (palette at $1:FA00, 2 bytes each: GB, 0R)</h3><div class="sw" id="pal"></div><p class="note">16–31 are a grey ramp; 32–255 are hue/brightness ramps.</p></div>
+ </div>
+</section>
+
+<section id="basic">
+ <h2>BASIC V2 + X16 extensions</h2>
+ <div class="grid" id="bas"></div>
+ <div class="grid" style="margin-top:18px">
+  <div class="p"><h3>SCREEN modes</h3><table><tbody id="scr"></tbody></table><p class="note"><code>SCREEN -1</code> toggles $00 and $03. Bitmap ($80) starts at VRAM $0:0000.</p></div>
+  <div class="p"><h3>Colour control codes (PRINT CHR$(n))</h3><table><tbody id="cc"></tbody></table></div>
+ </div>
+</section>
+
+<section id="sound">
+ <h2>Sound: YM2151 FM and VERA PSG</h2>
+ <div class="grid">
+  <div class="p"><h3>FMPLAY / PSGPLAY string macros</h3><table><tbody id="mml"></tbody></table>
+<pre style="margin-top:10px">FMINST 0,0 : FMPLAY 0,"T120O4L8CDEFGAB>C"
+PSGWAV 0,63 : PSGPLAY 0,"O5L4CEG>C"</pre></div>
+  <div class="p"><h3>PSG voice registers (16 voices × 4 bytes at $1:F9C0)</h3><table><tbody id="psg"></tbody></table>
+   <p class="note">Frequency word = Hz ÷ 0.3725 (440 Hz → 1181). <code>PSGWAV v,w</code>: 0–63 pulse (63 = 50% duty), 64–127 saw, 128–191 triangle, 192–255 noise.</p></div>
+  <div class="p"><h3>Hardware</h3><table><tbody>
+   <tr><td><code>$9F40</code></td><td>YM2151 address (write register number)</td></tr>
+   <tr><td><code>$9F41</code></td><td>YM2151 data (bit 7 = busy on read)</td></tr>
+   <tr><td><code>$9F3B</code></td><td>AUDIO_CTRL: FIFO full/reset, empty, 16-bit, stereo, PCM volume</td></tr>
+   <tr><td><code>$9F3C</code></td><td>AUDIO_RATE: PCM sample rate</td></tr>
+   <tr><td><code>$9F3D</code></td><td>AUDIO_DATA: PCM FIFO (write-only)</td></tr>
+  </tbody></table>
+  <p class="note">Record: <code>x16emu -wav out.wav,auto</code> starts at the first non-silent sample; <code>,wait</code> waits for <code>POKE $9FB6,1</code>.</p></div>
+ </div>
+</section>
+
+<section id="kernal">
+ <h2>KERNAL calls (JSR address)</h2>
+ <div class="grid" id="ker"></div>
+ <p class="note">r0–r15 are 16-bit pseudo-registers at zero page $02–$21 (r0 = $02/$03). Full table with inputs and clobbered registers: Programmer's Reference Guide, chapter 5.</p>
+</section>
+
+<section id="dos">
+ <h2>CMDR-DOS and files</h2>
+ <div class="grid">
+  <div class="p"><h3>DOS wedge (type at READY.)</h3><table><tbody id="wedge"></tbody></table></div>
+  <div class="p"><h3>Command channel (<code>DOS"…"</code> or <code>OPEN 15,8,15,"…"</code>)</h3><table><tbody id="dcmd"></tbody></table></div>
+  <div class="p"><h3>Loading and saving</h3><table><tbody id="ls"></tbody></table></div>
+ </div>
+</section>
+
+<section id="monitor">
+ <h2>Machine-language monitor (MON)</h2>
+ <div class="grid">
+  <div class="p"><h3>Commands</h3><table><tbody id="mon"></tbody></table></div>
+  <div class="p"><h3>Dumps (edit a line and press Return to write it back)</h3><table><thead><tr><th>Cmd</th><th>Line prefix</th><th>Shows</th></tr></thead><tbody id="mdump"></tbody></table>
+   <p class="note">Register line: PC, RA (RAM bank), RO (ROM bank), AC, XR, YR, SP, NV#BDIZC.</p></div>
+ </div>
+</section>
+
+</div></main>
+<footer class="band"><div class="wrap">
+ Facts from the <a href="https://github.com/X16Community/x16-emulator">x16-emulator</a> README (r49) and the <a href="https://github.com/X16Community/x16-docs">X16 Programmer's Reference Guide</a>. Bank layouts and some APIs are still marked “may change” upstream. Summary by grymmjack/x16.
+</div></footer>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// [a,b] rows; a may be "`code`" or "!kbd" prefixed
+const cell=s=>s.startsWith('!')?`<kbd>${esc(s.slice(1))}</kbd>`:s.startsWith('`')?`<code>${esc(s.slice(1))}</code>`:esc(s);
+const rows=(id,a)=>{$(id).innerHTML=a.map(r=>'<tr>'+r.map(c=>`<td>${cell(c)}</td>`).join('')+'</tr>').join('')};
+const panels=(id,a,first='`')=>{$(id).innerHTML=a.map(([h,r])=>`<div class="p"><h3>${esc(h)}</h3><table><tbody>${r.map(([k,v])=>`<tr><td>${cell(first+k)}</td><td>${esc(v)}</td></tr>`).join('')}</tbody></table></div>`).join('')};
+
+rows('hk',[['!Ctrl+F','Fullscreen (also Ctrl+Enter)'],['!Ctrl+M','Capture mouse + keyboard'],['!Ctrl+R','Reset'],['!Ctrl+Backspace','NMI (RUN/STOP+RESTORE)'],['!Ctrl+V','Paste clipboard as keystrokes'],['!Ctrl+=','Toggle warp speed'],['!Ctrl+P','Screenshot PNG'],['!Ctrl+S','System dump (-dump)'],['!F12','Break into debugger']]);
+
+panels('opts',[
+ ['Load and run',[['-prg F[,addr]','Load a .PRG from the host'],['-bas F.txt','Type in an ASCII BASIC file'],['-run','RUN what -prg/-bas loaded'],['-fsroot DIR','Host folder seen as device 8'],['-startin DIR','Starting directory under fsroot'],['-sdcard IMG','Attach FAT32 SD image (disables HostFS)'],['-hostfsdev N','Device number for HostFS'],['-cart F.crt','Load a cartridge'],['-cartbin F.bin','Raw cart image at ROM bank 32'],['-rom F','Use another rom.bin']]],
+ ['Machine',[['-ram KB','Banked RAM 8–2048 (default 512)'],['-mhz N','CPU speed 1–40'],['-c816','65C816 CPU (experimental)'],['-rtc','Set clock from host time'],['-nvram F','64-byte NVRAM file'],['-keymap L','Keyboard layout (no arg lists them)'],['-joy1..4','Bind a gamepad to SNES port'],['-via2','Second VIA at $9F10'],['-zeroram','Zero RAM at start'],['-longpwron','Long power-button press at start']]],
+ ['Display, input, speed',[['-scale 1-4','Window size × 640×480'],['-quality Q','nearest | linear | best'],['-fullscreen','Start fullscreen'],['-widescreen','Stretch to 16:9'],['-capture','Start with input captured'],['-noemucmdkeys','Hand Ctrl keys to the X16'],['-warp','Run as fast as possible'],['-pastewarp','Warp while pasting / -bas'],['-midline-effects','Mid-scanline raster effects (slow)'],['-sound none','Pick audio device or none']]],
+ ['Debug and record',[['-debug [addr]','Enable debugger, optional breakpoint'],['-echo [iso|raw]','Copy screen output to terminal'],['-log KSV','Log keys, speed, video I/O'],['-dump CRBV','What Ctrl+S dumps'],['-gif F[,wait]','Record GIF ($9FB5 controls)'],['-wav F[,wait|auto]','Record WAV ($9FB6 controls)'],['-memorystats F','Memory access stats on exit'],['-wuninit','Warn on uninitialised reads'],['-testbench','Headless mode for test runners'],['-version','Emulator + ROM version']]]
+]);
+
+rows('ed',[['!Pause / Ctrl+C','RUN/STOP: break a program'],['!Shift+Home','Clear screen'],['!Insert','Insert a space (also Shift+Backspace)'],['!Ctrl+O','ISO (ASCII) character mode'],['!Ctrl+N','Upper/lower-case charset'],['`MENU','Utility menu: keyboard layout, clock, display']]);
+rows('pad',[['!X / Ctrl','A'],['!Z / Alt','B'],['!S','X'],['!A','Y'],['!D','L'],['!C','R'],['!Shift','SELECT'],['!Enter','START'],['!Arrows','D-pad']]);
+
+rows('dbk',[['!F1','Show code at PC'],['!F2','Reset CPU only'],['!F5','Close debugger, run'],['!F9','Breakpoint at cursor'],['!F10','Step over (JSR runs through)'],['!F11','Step into'],['!F12','Break in'],['!PgUp / PgDn','Memory by page'],['!Shift+PgUp/Dn','Code by 16 bytes'],['!Up / Down','Memory by row'],['!Shift+Up/Down','Code by one byte'],['!Tab','Hide panel while held']]);
+rows('dbc',[['`d ADDR','Disassemble from ADDR'],['`m ADDR','Memory dump from ADDR'],['`v ADDR','VRAM dump from ADDR'],['`b ram|rom N','Select bank for views'],['`r REG VAL','Set pc a b c d k dbr x y sp']]);
+rows('emr',[['`$9FB0','Debugger on/off'],['`$9FB1','Log VRAM access'],['`$9FB2','Log keyboard'],['`$9FB3','Echo: 0 off, 1 raw, 2 cooked, 3 ISO'],['`$9FB4','Dump on exit (PC=$FFFF)'],['`$9FB5','GIF: 0 pause, 1 frame, 2 record'],['`$9FB6','WAV: 0 pause, 1 record, 2 auto'],['`$9FB7','1 = give Ctrl keys to the X16'],['`$9FB8–BB','Read: CPU clock counter (latch at B8)'],['`$9FB9 / BA','Write: "User debug 1/2: $xx"'],['`$9FBB','Write: print a character to stdout'],['`$9FBD','Keymap index']]);
+
+rows('ram',[['`$0000–$00FF','Zero page'],['`$0100–$01FF','CPU stack'],['`$0200–$03FF','KERNAL/BASIC variables, vectors'],['`$0400–$07FF','Free for machine code (the C64 $C000)'],['`$0800–$9EFF','BASIC program and variables']]);
+rows('zp',[['`$00 / $01','RAM bank / ROM bank'],['`$02–$21','r0–r15 KERNAL registers'],['`$22–$7F','Free for your program'],['`$80–$9C','KERNAL and DOS'],['`$9D–$A8','DOS / BASIC'],['`$A9–$D3','Math library (and BASIC)'],['`$D4–$FF','BASIC']]);
+rows('io',[['`$9F00–$9F0F','VIA #1 (I²C, SNES pads, IEC)'],['`$9F10–$9F1F','VIA #2 (optional)'],['`$9F20–$9F3F','VERA video, PSG, PCM, SPI'],['`$9F40–$9F41','YM2151 FM'],['`$9F60–$9FBF','Expansion IO3–IO5'],['`$9FB0–$9FBF','Emulator registers (inside IO5)'],['`$9FC0–$9FFF','Expansion IO6, cartridge IO7']]);
+rows('rom',[['0','KERNAL'],['1','Keyboard layouts'],['2 / 3','CMDR-DOS / FAT32'],['4','BASIC'],['5','Monitor'],['6','Charsets'],['7 / 9','Diagnostics / demo'],['8','Graph + fonts'],['10','Audio API'],['11','Utility menu'],['12','BASIC annex'],['13–14','X16 Edit'],['15','BASLOAD'],['32–255','Cartridge']]);
+
+rows('vr',[['`$9F20','ADDRx_L','VRAM address 7:0'],['`$9F21','ADDRx_M','VRAM address 15:8'],['`$9F22','ADDRx_H','7:4 increment · 3 DECR · 2 nibble incr · 1 nibble addr · 0 addr bit 16'],['`$9F23','DATA0','VRAM port 0 (auto-increments)'],['`$9F24','DATA1','VRAM port 1'],['`$9F25','CTRL','7 reset · 6:1 DCSEL · 0 ADDRSEL'],['`$9F26','IEN','7 IRQ line bit 8 · 6 scanline bit 8 · 3 AFLOW · 2 SPRCOL · 1 LINE · 0 VSYNC'],['`$9F27','ISR','7:4 sprite collisions · AFLOW SPRCOL LINE VSYNC (write 1 to clear)'],['`$9F28','IRQLINE_L','Write: IRQ line 7:0 · read: SCANLINE_L'],['`$9F29','DC_VIDEO','7 field · 6 sprites · 5 L1 · 4 L0 on · 3 240P · 2 chroma off · 1:0 output (1 VGA, 2 NTSC, 3 RGB)'],['`$9F2A/2B','DC_H/VSCALE','128 = 1:1, 64 = 2× (320×240)'],['`$9F2C','DC_BORDER','Border palette index'],['`$9F2D–33','L0_*','CONFIG, MAPBASE, TILEBASE, H/VSCROLL L/H'],['`$9F34–3A','L1_*','Same for layer 1 (text layer)'],['`$9F3B–3D','AUDIO_*','CTRL, RATE, DATA (PCM FIFO)'],['`$9F3E–3F','SPI_*','DATA, CTRL (SD card)']]);
+rows('vram',[['`$0:0000–$1:2BFF','320×240×256 bitmap'],['`$1:3000–$1:AFFF','Sprite images'],['`$1:B000–$1:EBFF','Text screen'],['`$1:F000–$1:F7FF','Charset'],['`$1:F9C0–$1:F9FF','PSG registers'],['`$1:FA00–$1:FBFF','Palette (256 × 2)'],['`$1:FC00–$1:FFFF','Sprite attributes (128 × 8)']]);
+{const v=[0,1,2,4,8,16,32,64,128,256,512,40,80,160,320,640];let h='';for(let i=0;i<8;i++)h+=`<tr><td>${i}</td><td>${v[i]}</td><td>${i+8}</td><td>${v[i+8]}</td></tr>`;$('inc').innerHTML=h}
+rows('lc',[['7:6 / 5:4','Map height / width: 32, 64, 128, 256 tiles'],['3','T256C: 256-colour foreground in 1 bpp text'],['2','Bitmap mode'],['1:0','Colour depth: 1, 2, 4, 8 bpp'],['MAPBASE','Map address bits 16:9 (512-byte aligned)'],['TILEBASE','7:2 tile address 16:11 · 1 tile height · 0 tile width (8/16)']]);
+rows('spr',[['0','Image address 12:5'],['1','7 mode (0 = 4 bpp, 1 = 8 bpp) · 3:0 address 16:13'],['2–3','X (10 bits)'],['4–5','Y (10 bits)'],['6','7:4 collision mask · 3:2 Z (0 off, 1 behind L0, 2 between, 3 front) · 1 V-flip · 0 H-flip'],['7','7:6 height · 5:4 width (8,16,32,64) · 3:0 palette offset']]);
+{const p=[['000','black'],['fff','white'],['800','red'],['afe','cyan'],['c4c','purple'],['0c5','green'],['00a','blue'],['ee7','yellow'],['d85','orange'],['640','brown'],['f77','light red'],['333','dark grey'],['777','grey'],['af6','light green'],['08f','light blue'],['bbb','light grey']];$('pal').innerHTML=p.map(([c,n],i)=>`<div><i style="background:#${c}"></i>${i} ${n}</div>`).join('')}
+
+panels('bas',[
+ ['Screen and text',[['SCREEN mode','Text or graphics mode (below)'],['COLOR fg[,bg]','Text colours 0–15'],['CLS','Clear screen'],['LOCATE row[,col]','Move cursor'],['TILE x,y,code[,attr]','Poke a cell'],['TDATA(x,y) / TATTR(x,y)','Read a cell'],['VPOKE bank,addr,v','Write VRAM'],['VPEEK(bank,addr)','Read VRAM']]],
+ ['Bitmap graphics (SCREEN $80)',[['PSET x,y,c','Plot a pixel'],['LINE x1,y1,x2,y2,c','Line'],['FRAME x1,y1,x2,y2,c','Rectangle outline'],['RECT x1,y1,x2,y2,c','Filled rectangle'],['RING x1,y1,x2,y2,c','Oval outline'],['OVAL x1,y1,x2,y2,c','Filled oval'],['CHAR x,y,c,s$','Draw text']]],
+ ['Sprites, mouse, input',[['SPRMEM n,bank,addr[,8bpp]','Sprite image address'],['SPRITE n,z[,pal,flip,w,h,8bpp]','Enable and shape a sprite'],['MOVSPR n,x,y','Position a sprite'],['MOUSE 1 / 0 / -1','Show / hide / show own pointer'],['MX MY MB MWHEEL','Mouse x, y, buttons, wheel'],['JOY(n)','Gamepad bits (0 = keyboard)'],['GET A$ / LINPUT A$','Key or whole line']]],
+ ['Memory, files, system',[['BANK ram[,rom]','Bank for PEEK/POKE/SYS'],['BLOAD f$,8,bank,addr','Headerless load to RAM'],['BSAVE f$,8,bank,s,e','Save range (end exclusive)'],['VLOAD f$,8,hi,lo','Load .PRG into VRAM'],['BVLOAD f$,8,hi,lo','Headerless load into VRAM'],['DOS "cmd"','Disk command / DOS"$" directory'],['BOOT','Run AUTOBOOT.X16'],['EDIT [f$]','Built-in text editor'],['BASLOAD f$','Load BASLOAD source']]],
+ ['Program tools',[['REN [new,inc,old]','Renumber'],['OLD','Undo NEW or warm reset'],['MON','Machine-language monitor'],['EXEC addr[,bank]','Type a script from RAM'],['SLEEP [jiffies]','Wait (60 per second)'],['HELP / MENU','Online help / utility menu'],['RESET / REBOOT / POWEROFF','Hard / warm / off']]],
+ ['Functions',[['HEX$(n) BIN$(n)','Number to hex/binary string'],['RPT$(c,n)','Repeat a character'],['MOD(a,b)','Remainder'],['DA$ / TI$','Date YYYYMMDD / time HHMMSS'],['POINTER(v) STRPTR(s$)','Address of variable / string'],['I2CPEEK(d,r) / I2CPOKE d,r,v','I²C bus'],['$FF  %1010','Hex and binary number literals']]]
+]);
+rows('scr',[['`$00','80×60 text'],['`$01','80×30'],['`$02 / $03','40×60 / 40×30'],['`$04','40×15'],['`$05 / $06','20×30 / 20×15'],['`$07','22×23'],['`$08 / $09','64×50 / 64×25'],['`$0A / $0B','32×50 / 32×25'],['`$80','320×240, 256 colours, 40×30 text']]);
+rows('cc',[['5 / 144','white / black'],['28 / 150','red / light red'],['30 / 153','green / light green'],['31 / 154','blue / light blue'],['158 / 159','yellow / cyan'],['129 / 149 / 156','orange / brown / purple'],['151 / 152 / 155','dark / mid / light grey'],['1','Swap fg and bg colour'],['147 / 19','Clear / home'],['18 / 146','Reverse on / off'],['14 / 142 / 15','Lower-case / PETSCII / ISO']]);
+
+rows('mml',[['`A–G[+|-][len][.]','Note, # / ♭, length, dot'],['`R[len]','Rest'],['`L4 L8 L12 L4.','Default length (12 = triplets)'],['`O0–O7  > <','Octave set / up / down'],['`T1–255','Tempo, quarter notes per minute'],['`S0–S7','Articulation (0 legato, 1 default)'],['`K','Retrigger in legato (FM)']]);
+rows('psg',[['0–1','Frequency word (16 bits)'],['2','7 right · 6 left · 5:0 volume (0–63)'],['3','7:6 wave (pulse, saw, triangle, noise) · 5:0 pulse width']]);
+
+panels('ker',[
+ ['Character I/O (C64 compatible)',[['$FFD2 CHROUT','Print A'],['$FFCF CHRIN','Read a byte / line'],['$FFE4 GETIN','Get a key (0 = none)'],['$FFBA SETLFS','A=file, X=device, Y=secondary'],['$FFBD SETNAM','A=length, X/Y=name'],['$FFC0 OPEN / $FFC3 CLOSE','Open / close a file'],['$FFC6 CHKIN / $FFC9 CHKOUT','Redirect input / output'],['$FFCC CLRCHN','Back to screen/keyboard'],['$FFD5 LOAD / $FFD8 SAVE','Load (A≥2: to VRAM) / save'],['$FEBA BSAVE','Save without 2-byte header'],['$FFB7 READST','Status byte']]],
+ ['Memory and system',[['$FF6E JSRFAR','Call a routine in another bank'],['$FF74 fetch / $FF77 stash','Read / write any bank'],['$FEE4 memory_fill','Fill r0 for r1 bytes with A'],['$FEE7 memory_copy','Copy r0 → r1, r2 bytes'],['$FEED memory_decompress','LZSA2 r0 → r1'],['$FEEA memory_crc','CRC16'],['$FECF entropy_get','24 random bits in A X Y'],['$FF81 CINT','Reset screen and editor'],['$FECC monitor','Enter the monitor'],['$FF47 enter_basic','Jump to BASIC']]],
+ ['Video and graphics',[['$FF5F screen_mode','Get / set mode (C=1 get)'],['$FFF0 PLOT','Get / set cursor'],['$FF62 screen_set_charset','Load a charset'],['$FF20 GRAPH_init','Start graphics'],['$FF29 GRAPH_set_colors','Stroke, fill, background'],['$FF2C GRAPH_draw_line','Line r0,r1 → r2,r3'],['$FF2F GRAPH_draw_rect','Rectangle (C=fill)'],['$FF35 GRAPH_draw_oval','Oval (C=fill)'],['$FF41 GRAPH_put_char','Draw a character'],['$FEF0 sprite_set_image','Sprite image'],['$FEF3 sprite_set_position','Sprite position']]],
+ ['Input, time, I²C',[['$FF53 joystick_scan','Poll pads'],['$FF56 joystick_get','A=pad → A X Y bits'],['$FF68 mouse_config','Show pointer, set scale'],['$FF6B mouse_get','Position into zp X'],['$FEBD kbdbuf_peek','Peek key queue'],['$FEC3 kbdbuf_put','Push a key'],['$FFDE RDTIM','Jiffy clock'],['$FF50 clock_get_date_time','RTC into r0–r3'],['$FEC6 i2c_read_byte','X=device, Y=register'],['$FEC9 i2c_write_byte','A=value']]]
+],'`');
+
+rows('wedge',[['`@$','Directory (keeps program)'],['`@','Read drive status'],['`/NAME','Load BASIC program'],['`%NAME','Load machine code (,8,1)'],['`↑NAME','Load and run'],['`←NAME','Save program'],['`@#9','Default device 9'],['`>CD:DIR','Any DOS command']]);
+rows('dcmd',[['`$  $=L  $=T','Directory: plain / long / timestamps'],['`$:*=D','Only directories'],['`CD:NAME','Enter directory'],['`CD:←','Up one directory'],['`MD:NAME / RD:NAME','Make / remove directory'],['`S:NAME','Scratch (delete)'],['`R:NEW=OLD','Rename'],['`C:NEW=OLD','Copy'],['`$=C','Current directory'],['`I','Re-mount']]);
+rows('ls',[['`LOAD"F",8,1','Load to the address in the file'],['`LOAD"F",8,bank,addr','Load to a RAM bank'],['`SAVE"@:F"','Save, overwriting'],['`OPEN 2,8,2,"F,S,R"','Sequential file: R, W, A, M'],['`OPEN 15,8,15','Command / status channel']]);
+
+rows('mon',[['`M s [e]','Memory dump'],['`D s [e]','Disassemble'],['`A addr LDA #1','Assemble'],['`R','Registers'],['`G [addr] / J [addr]','Go / call subroutine'],['`F s e b','Fill'],['`H s e b…','Hunt'],['`C s e d / T s e d','Compare / transfer'],['`O bank / K bank','ROM bank / RAM bank'],['`L "F",8[,s]','Load'],['`S "F",8,s,e','Save'],['`$ n / # n','Hex → dec / dec → hex'],['`@cmd','DOS command'],['`X','Exit to BASIC']]);
+rows('mdump',[['`M','`:','8 hex bytes'],['`I','`\'','32 characters'],['`EC','`[','1 byte as 8×1 bitmap'],['`ES','`]','3 bytes as sprite row'],['`D','`,','Disassembly'],['`R','`;','Registers']]);
+
+$('cp').addEventListener('click',async e=>{const b=e.currentTarget;try{await navigator.clipboard.writeText($('qs').innerText);b.textContent='Copied'}catch{b.textContent='Select + copy'}setTimeout(()=>b.textContent='Copy',1600)});
+}
+</script>
+</body>
+</html>
