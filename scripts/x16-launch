@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+# x16-launch - run the Commander X16 launch SD software collection in x16emu.
+#
+#   x16-launch                      boot into the LAUNCHER menu
+#   x16-launch GAMES/PLANET-X16     boot a title's folder (runs its AUTOBOOT.X16)
+#   x16-launch GAMES-PET/PORTAL16.PRG   load and run one program
+#   x16-launch -- -warp -debug      extra x16emu options go after --
+#   x16-launch --list [FOLDER]      list what's in the collection
+#
+# The collection lives in $X16_SD (default ~/x16/sd) and is served to the X16
+# as drive 8 through the emulator's host filesystem (-fsroot), so programs can
+# load their own data files and save to it.
+set -euo pipefail
+
+SD="${X16_SD:-$HOME/x16/sd}"
+EMU="${X16EMU:-x16emu}"
+DEFAULTS=(-scale 2 -rtc)
+
+if [ ! -d "$SD" ]; then
+  echo "x16-launch: no collection at $SD (run scripts/install-x16-software.sh)" >&2
+  exit 1
+fi
+
+target=""
+if [ $# -gt 0 ] && [ "$1" != "--" ]; then
+  case "$1" in
+    -h|--help) sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    --list)
+      dir="$SD/${2:-}"
+      [ -d "$dir" ] || { echo "x16-launch: no folder ${2:-}" >&2; exit 1; }
+      ls -1p "$dir" | grep -v '^AUTOBOOT'; exit 0 ;;
+  esac
+  target="${1%/}"; shift
+fi
+[ "${1:-}" = "--" ] && shift
+
+if [ -z "$target" ]; then
+  exec "$EMU" -fsroot "$SD" -startin "$SD" "${DEFAULTS[@]}" "$@"
+fi
+
+path="$SD/$target"
+if [ -d "$path" ]; then
+  if [ -f "$path/AUTOBOOT.X16" ]; then
+    exec "$EMU" -fsroot "$SD" -startin "$path" "${DEFAULTS[@]}" "$@"
+  fi
+  # No autoboot: start in the folder at the READY prompt (DOS"$" lists it)
+  echo "x16-launch: $target has no AUTOBOOT.X16; starting at READY. in that folder" >&2
+  exec "$EMU" -fsroot "$SD" -startin "$path" "${DEFAULTS[@]}" "$@"
+elif [ -f "$path" ]; then
+  exec "$EMU" -fsroot "$SD" -startin "$(dirname "$path")" -prg "$path" -run "${DEFAULTS[@]}" "$@"
+fi
+
+echo "x16-launch: $target not found under $SD (try x16-launch --list)" >&2
+exit 1
